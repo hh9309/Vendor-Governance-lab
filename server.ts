@@ -9,6 +9,8 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3000);
+// 与 vite.config.ts 的 base 保持一致，本地生产预览同样走仓库子路径
+const BASE_PATH = '/Vendor-Governance-lab';
 
 app.use(express.json({ limit: '2mb' }));
 
@@ -88,9 +90,12 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req, res) => {
+      app.use(BASE_PATH, express.static(distDir));
+      app.get(`${BASE_PATH}/*`, (_req, res) => {
         res.sendFile(path.resolve(distDir, 'index.html'));
+      });
+      app.get('/', (_req, res) => {
+        res.redirect(302, `${BASE_PATH}/`);
       });
     }
   }
