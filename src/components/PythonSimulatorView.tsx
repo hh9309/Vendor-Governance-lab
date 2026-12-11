@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { PYTHON_SCRIPTS } from '../data/srmData';
 import { CircuitBreakerThresholds, QCDDWeights, Supplier } from '../types/srm';
 import { downloadTextFile } from '../utils/qcddEngine';
+import { runPythonInBrowser } from '../utils/pythonRunner';
 import { Copy, Download, Play, RotateCcw } from 'lucide-react';
 
 interface PythonSimulatorViewProps {
@@ -69,44 +70,18 @@ export const PythonSimulatorView: React.FC<PythonSimulatorViewProps> = ({
   const runPythonCode = async (sourceCode: string) => {
     setExecState((prev) => ({ ...prev, running: true, error: null }));
     try {
-      const resp = await fetch('/api/run-python', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: sourceCode }),
+      const result = await runPythonInBrowser(sourceCode);
+      setExecState({
+        running: false,
+        stdout: result.stdout,
+        stderr: result.stderr,
+        exitCode: result.exitCode,
+        durationMs: result.durationMs,
+        error:
+          result.exitCode === 0
+            ? null
+            : 'Python 代码执行出错，请查看下方 traceback 与终端日志。',
       });
-      const contentType = resp.headers.get('content-type') ?? '';
-      if (!contentType.includes('application/json')) {
-        setExecState({
-          running: false,
-          stdout: '',
-          stderr: '',
-          exitCode: 1,
-          durationMs: null,
-          error:
-            '未检测到 Python 执行服务。GitHub Pages 为纯静态部署，请在本地运行 npm run dev 后使用 Python 仿真。',
-        });
-        return;
-      }
-      const data = await resp.json();
-      if (!resp.ok) {
-        setExecState({
-          running: false,
-          stdout: data.stdout ?? '',
-          stderr: data.stderr ?? '',
-          exitCode: data.exitCode ?? resp.status,
-          durationMs: data.durationMs ?? null,
-          error: data.error ?? '代码执行失败',
-        });
-      } else {
-        setExecState({
-          running: false,
-          stdout: data.stdout ?? '',
-          stderr: data.stderr ?? '',
-          exitCode: data.exitCode ?? 0,
-          durationMs: data.durationMs ?? null,
-          error: null,
-        });
-      }
     } catch (err: unknown) {
       setExecState({
         running: false,
@@ -114,7 +89,9 @@ export const PythonSimulatorView: React.FC<PythonSimulatorViewProps> = ({
         stderr: '',
         exitCode: 1,
         durationMs: null,
-        error: err instanceof Error ? err.message : '无法连接 Python 执行服务',
+        error: `浏览器内 Python 运行时加载失败：${
+          err instanceof Error ? err.message : String(err)
+        }`,
       });
     }
   };
@@ -629,6 +606,12 @@ export const PythonSimulatorView: React.FC<PythonSimulatorViewProps> = ({
           </div>
 
           <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+            {execState.running && (
+              <div className="p-3 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-800">
+                正在浏览器内执行 Python…首次运行需加载项目内置运行时（约 14MB），完成后即秒级出结果。
+              </div>
+            )}
+
             {execState.error && (
               <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 font-mono">
                 {execState.error}
@@ -662,7 +645,7 @@ export const PythonSimulatorView: React.FC<PythonSimulatorViewProps> = ({
                     <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
                       <div className="text-[11px] text-slate-500">执行环境</div>
                       <div className="text-base font-semibold text-emerald-700 mt-0.5">
-                        Python 3
+                        Python 3 · 浏览器内
                       </div>
                     </div>
                   </div>

@@ -34,7 +34,7 @@
 
 Vite 已配置 `base: './'`，因此同时兼容 `https://<user>.github.io/<repo>/` 这类仓库子路径。
 
-> GitHub Pages 只提供静态托管，不运行 `server.ts`。因此「08 · Python 仿真引擎」需要本地运行 `npm run dev` 才能执行 Python；其余模块与大模型调用不受影响。
+> 「08 · Python 仿真引擎」使用随项目发布的 Pyodide（WebAssembly Python 3，位于 `public/pyodide/`）在浏览器内执行代码，因此部署到 GitHub Pages 后无需后端即可直接运行脚本并查看输出。
 
 ## 本地开发
 
@@ -43,7 +43,7 @@ npm install
 npm run dev
 ```
 
-访问 `http://localhost:3000`。本地模式由 Vite 提供前端热更新，并保留 `/api/run-python` 供 Python 仿真引擎调用。
+访问 `http://localhost:3000`。本地模式由 Vite 提供前端热更新；Python 仿真与线上一致，由浏览器内 Pyodide 运行时执行。
 
 本地预览生产构建：
 
